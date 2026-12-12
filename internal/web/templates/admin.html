@@ -1,0 +1,366 @@
+{{define "admin-list"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <h1>{{.Title}}</h1>
+
+        <p>
+            <a href="/admin/{{.Kind}}/new" class="button-link">
+                Добавить запись
+            </a>
+        </p>
+
+        <form method="get" action="{{.ListURL}}" class="filter-form">
+            <p>
+                <label for="q">Поиск</label>
+                <input
+                    name="q"
+                    id="q"
+                    type="search"
+                    maxlength="255"
+                    value="{{.Filter.Get "q"}}">
+            </p>
+
+            {{if eq .Kind "tariffs"}}
+            <p>
+                <label for="min_price">Цена от, ₽/мин</label>
+                <input
+                    name="min_price"
+                    id="min_price"
+                    type="text"
+                    inputmode="decimal"
+                    value="{{.Filter.Get "min_price"}}">
+            </p>
+
+            <p>
+                <label for="max_price">Цена до, ₽/мин</label>
+                <input
+                    name="max_price"
+                    id="max_price"
+                    type="text"
+                    inputmode="decimal"
+                    value="{{.Filter.Get "max_price"}}">
+            </p>
+            {{end}}
+
+            {{template "sorting-fields" .}}
+
+            <div class="filter-actions">
+                <button type="submit">Применить фильтры</button>
+                <a href="{{.ListURL}}">Сбросить</a>
+            </div>
+        </form>
+
+        <p>Найдено записей: {{.Page.Total}}</p>
+
+        {{if eq .Kind "tariffs"}}
+            {{if .Tariffs}}
+            <div class="table-wrap" role="region" aria-label="Таблица данных" tabindex="0">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th>Описание</th>
+                        <th>Цена, ₽/мин</th>
+                        <th>Действие</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Tariffs}}
+                    <tr data-id="{{.ID}}">
+                        <td>{{.ID}}</td>
+                        <td>{{.Name}}</td>
+                        <td>{{.Description}}</td>
+                        <td>{{money .PricePerMinute}}</td>
+                        <td>
+                            <a href="/admin/tariffs/{{.ID}}/edit">
+                                Редактировать
+                            </a>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            </div>
+            {{else}}
+            <p>Тарифы не найдены.</p>
+            {{end}}
+        {{else}}
+            {{if .Zones}}
+            <div class="table-wrap" role="region" aria-label="Таблица данных" tabindex="0">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th>Описание</th>
+                        <th>Действие</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Zones}}
+                    <tr data-id="{{.ID}}">
+                        <td>{{.ID}}</td>
+                        <td>{{.Name}}</td>
+                        <td>{{.Description}}</td>
+                        <td>
+                            <a href="/admin/zones/{{.ID}}/edit">
+                                Редактировать
+                            </a>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            </div>
+            {{else}}
+            <p>Зоны не найдены.</p>
+            {{end}}
+        {{end}}
+
+        {{template "pagination" .}}
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "admin-form"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Title}} — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <a href="{{.ListURL}}">Вернуться к списку</a>
+
+        <h1>{{.Title}}</h1>
+
+        {{if .Fields}}
+        <section role="alert">
+            <h2>Проверьте заполнение формы</h2>
+
+            <ul>
+                {{range .Fields}}
+                <li>{{.}}</li>
+                {{end}}
+            </ul>
+        </section>
+        {{end}}
+
+        <form method="post" action="{{.FormURL}}" class="form-panel">
+            <input type="hidden"
+                name="csrf_token"
+                value="{{.CSRFToken}}">
+
+            {{if eq .Kind "cars"}}
+            <p>
+                <label for="brand">Марка</label>
+                <input
+                    id="brand"
+                    name="brand"
+                    type="text"
+                    maxlength="100"
+                    value="{{.Values.Get "brand"}}"
+                    required>
+            </p>
+
+            <p>
+                <label for="model">Модель</label>
+                <input
+                    id="model"
+                    name="model"
+                    type="text"
+                    maxlength="100"
+                    value="{{.Values.Get "model"}}"
+                    required>
+            </p>
+
+            <p>
+                <label for="plate_number">Госномер</label>
+                <input
+                    id="plate_number"
+                    name="plate_number"
+                    type="text"
+                    maxlength="20"
+                    value="{{.Values.Get "plate_number"}}"
+                    required>
+            </p>
+
+            <p>
+                <label for="year">Год выпуска</label>
+                <input
+                    id="year"
+                    name="year"
+                    type="number"
+                    min="1900"
+                    value="{{.Values.Get "year"}}"
+                    required>
+            </p>
+
+            <p>
+                <label for="tariff_id">Тариф</label>
+                <select name="tariff_id" id="tariff_id" required>
+                    <option value="">Выберите тариф</option>
+
+                    {{range .Tariffs}}
+                    <option value="{{.ID}}"
+                        {{if eq (printf "%d" .ID) ($.Values.Get "tariff_id")}}selected{{end}}>
+                        {{.Name}} — {{money .PricePerMinute}} ₽/мин
+                    </option>
+                    {{end}}
+                </select>
+            </p>
+
+            <p>
+                <label for="zone_id">Зона размещения</label>
+                <select name="zone_id" id="zone_id" required>
+                    <option value="">Выберите зону</option>
+
+                    {{range .Zones}}
+                    <option value="{{.ID}}"
+                        {{if eq (printf "%d" .ID) ($.Values.Get "zone_id")}}selected{{end}}>
+                        {{.Name}}
+                    </option>
+                    {{end}}
+                </select>
+            </p>
+
+            {{if not .Tariffs}}
+            <p>Сначала необходимо добавить тариф.</p>
+            <a href="/admin/tariffs/new">Добавить тариф</a>
+            {{end}}
+
+            {{if not .Zones}}
+            <p>Сначала необходимо добавить зону.</p>
+            <a href="/admin/zones/new">Добавить зону</a>
+            {{end}}
+
+            <p>
+                <label for="status">Статус автомобиля</label>
+
+                <select name="status" id="status" required>
+                    <option value="available"
+                        {{if eq (.Values.Get "status") "available"}}selected{{end}}>
+                        Свободен
+                    </option>
+
+                    <option value="maintenance"
+                        {{if eq (.Values.Get "status") "maintenance"}}selected{{end}}>
+                        На обслуживании
+                    </option>
+                </select>
+            </p>
+
+            {{else}}
+            <p>
+                <label for="name">Название</label>
+                <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    maxlength="100"
+                    value="{{.Values.Get "name"}}"
+                    required>
+            </p>
+
+            <p>
+                <label for="description">Описание</label>
+                <input
+                    id="description"
+                    name="description"
+                    type="text"
+                    maxlength="500"
+                    value="{{.Values.Get "description"}}">
+            </p>
+
+            {{if eq .Kind "tariffs"}}
+            <p>
+                <label for="price_per_minute">
+                    Стоимость аренды, ₽/мин
+                </label>
+
+                <input
+                    id="price_per_minute"
+                    name="price_per_minute"
+                    type="text"
+                    inputmode="decimal"
+                    value="{{.Values.Get "price_per_minute"}}"
+                    required>
+            </p>
+
+            <p>
+                Изменение цены применяется к будущим арендам.
+                Стоимость уже начатых поездок не пересчитывается.
+            </p>
+            {{end}}
+
+            {{end}}
+
+            {{if eq .Kind "cars"}}
+                {{if and .Tariffs .Zones}}
+                <button type="submit">Сохранить</button>
+                {{else}}
+                <button type="submit" disabled>Сохранить</button>
+                {{end}}
+            {{else}}
+            <button type="submit">Сохранить</button>
+            {{end}}
+
+            <a href="{{.ListURL}}">Отмена</a>
+        </form>
+
+        {{if .ID}}
+        <section class="danger-zone">
+            <h2>Удаление записи</h2>
+
+            <p>
+                Удаление невозможно, если запись используется
+                в связанных данных.
+            </p>
+
+            {{if eq .Kind "cars"}}
+            <p>
+                Автомобиль с историей аренд удалить нельзя.
+            </p>
+            {{end}}
+
+            <form method="post"
+                action="/admin/{{.Kind}}/{{.ID}}/delete"
+                data-confirm="Удалить эту запись? Отменить успешное удаление будет невозможно.">
+
+                <input type="hidden"
+                    name="csrf_token"
+                    value="{{.CSRFToken}}">
+
+                <button type="submit" class="button-danger">
+                    Удалить запись
+                </button>
+            </form>
+        </section>
+        {{end}}
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
