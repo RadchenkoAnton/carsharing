@@ -1,0 +1,315 @@
+{{define "profile"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Личный кабинет — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <h1>Личный кабинет</h1>
+
+        <p>Управление персональными данными и безопасностью учётной записи.</p>
+
+        <dl>
+            <dt>Номер пользователя</dt>
+            <dd>{{.Profile.ID}}</dd>
+
+            <dt>Роль</dt>
+            <dd>
+                {{if .IsAdmin}}
+                Администратор
+                {{else}}
+                Клиент
+                {{end}}
+            </dd>
+
+            <dt>Дата регистрации, UTC</dt>
+            <dd>{{dateTime .Profile.CreatedAt}}</dd>
+        </dl>
+
+        <section>
+            <h2>Персональные данные</h2>
+
+            {{if .Updated}}
+            <p role="status">
+                Персональные данные успешно сохранены.
+            </p>
+            {{end}}
+
+            {{if .ProfileFields}}
+            <div role="alert">
+                <p>Проверьте правильность заполнения полей.</p>
+                <ul>
+                    {{range .ProfileFields}}
+                    <li>{{.}}</li>
+                    {{end}}
+                </ul>
+            </div>
+            {{end}}
+
+            <form method="post" action="/profile" class="form-panel">
+                <input type="hidden"
+                    name="csrf_token"
+                    value="{{.CSRFToken}}">
+
+                <p>
+                    <label for="full_name">Фамилия, имя, отчество</label>
+                    <input id="full_name"
+                        name="full_name"
+                        type="text"
+                        minlength="2"
+                        maxlength="150"
+                        autocomplete="name"
+                        value="{{.FullName}}"
+                        required>
+                </p>
+
+                <p>
+                    <label for="email">Электронная почта</label>
+                    <input id="email"
+                        name="email"
+                        type="email"
+                        maxlength="255"
+                        autocomplete="email"
+                        value="{{.Email}}"
+                        required>
+                </p>
+
+                <button type="submit">Сохранить изменения</button>
+            </form>
+        </section>
+
+        <section>
+            <h2>Изменение пароля</h2>
+
+            <p>
+                После изменения пароля все действующие сессии
+                вашей учётной записи будут завершены.
+                Необходимо будет войти в систему повторно.
+            </p>
+
+            {{if .PasswordFields}}
+            <div role="alert">
+                <p>Не удалось изменить пароль.</p>
+                <ul>
+                    {{range .PasswordFields}}
+                    <li>{{.}}</li>
+                    {{end}}
+                </ul>
+            </div>
+            {{end}}
+
+            <form method="post"
+    action="/profile/password"
+    class="form-panel"
+    data-confirm="Изменить пароль? Все действующие сессии вашей учётной записи будут завершены.">
+                <input type="hidden"
+                    name="csrf_token"
+                    value="{{.CSRFToken}}">
+
+                <p>
+                    <label for="current_password">
+                        Текущий пароль
+                    </label>
+                    <input id="current_password"
+                        name="current_password"
+                        type="password"
+                        autocomplete="current-password"
+                        required>
+                </p>
+
+                <p>
+                    <label for="new_password">
+                        Новый пароль
+                    </label>
+                    <input id="new_password"
+                        name="new_password"
+                        type="password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required>
+                </p>
+
+                <p>
+                    <label for="new_password_confirmation">
+                        Повторите новый пароль
+                    </label>
+                    <input id="new_password_confirmation"
+                        name="new_password_confirmation"
+                        type="password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required>
+                </p>
+
+                <p>
+                    Пароль должен содержать не менее восьми символов
+                    и занимать не более 72 байт.
+                </p>
+
+                <button type="submit">Изменить пароль</button>
+            </form>
+        </section>
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "admin-users"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Пользователи — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <h1>Управление пользователями</h1>
+
+        <p>
+            Просмотр зарегистрированных пользователей
+            и управление их ролями.
+        </p>
+
+        <form method="get" action="/admin/users" class="filter-form">
+            <p>
+                <label for="q">Поиск</label>
+                <input id="q"
+                    name="q"
+                    type="search"
+                    maxlength="255"
+                    placeholder="ФИО или электронная почта"
+                    value="{{.Filter.Get "q"}}">
+            </p>
+
+            <p>
+                <label for="role">Роль</label>
+                <select id="role" name="role">
+                    <option value="">Все роли</option>
+
+                    <option value="USER"
+                        {{if eq (.Filter.Get "role") "USER"}}selected{{end}}>
+                        Клиент
+                    </option>
+
+                    <option value="ADMIN"
+                        {{if eq (.Filter.Get "role") "ADMIN"}}selected{{end}}>
+                        Администратор
+                    </option>
+                </select>
+            </p>
+
+            {{template "sorting-fields" .}}
+
+            <div class="filter-actions">
+                <button type="submit">Применить фильтры</button>
+                <a href="/admin/users">Сбросить</a>
+            </div>
+        </form>
+
+        <p>Найдено пользователей: {{.Page.Total}}</p>
+
+        {{if .Users}}
+        <div class="table-wrap" role="region" aria-label="Таблица данных" tabindex="0">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>ФИО</th>
+                    <th>Электронная почта</th>
+                    <th>Роль</th>
+                    <th>Дата регистрации, UTC</th>
+                    <th>Управление</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {{range .Users}}
+                <tr data-id="{{.ID}}">
+                    <td>{{.ID}}</td>
+                    <td class="user-full-name">{{.FullName}}</td>
+                    <td>{{.Email}}</td>
+
+                    <td>
+                        {{if eq .Role "ADMIN"}}
+                        Администратор
+                        {{else}}
+                        Клиент
+                        {{end}}
+                    </td>
+
+                    <td>{{dateTime .CreatedAt}}</td>
+
+                    <td>
+                        {{if eq .ID $.Identity.UserID}}
+                        <span>Ваша учётная запись</span>
+                        {{else}}
+                        <form method="post"
+                            action="/admin/users/{{.ID}}/role"
+                            data-confirm="Сохранить выбранную роль пользователя? При изменении роли его действующие сессии будут завершены.">
+
+                            <input type="hidden"
+                                name="csrf_token"
+                                value="{{$.CSRFToken}}">
+
+                            <select name="role"
+                                aria-label="Новая роль пользователя {{.ID}}"
+                                required>
+
+                                <option value="USER"
+                                    {{if eq .Role "USER"}}selected{{end}}>
+                                    Клиент
+                                </option>
+
+                                <option value="ADMIN"
+                                    {{if eq .Role "ADMIN"}}selected{{end}}>
+                                    Администратор
+                                </option>
+                            </select>
+
+                            <button type="submit">
+                                Изменить роль
+                            </button>
+                        </form>
+                        {{end}}
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        </div>
+        {{else}}
+        <p>Пользователи, соответствующие фильтрам, отсутствуют.</p>
+        {{end}}
+
+        {{template "pagination" .}}
+
+        <section>
+            <h2>Правила управления ролями</h2>
+
+            <p>
+                Администратор не может изменить собственную роль.
+                Изменение роли пользователя с активной арендой
+                запрещено. При фактическом изменении роли
+                действующие сессии этого пользователя завершаются.
+            </p>
+        </section>
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
