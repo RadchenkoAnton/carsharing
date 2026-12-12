@@ -1,0 +1,318 @@
+{{define "statistics"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Статистика — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main class="stats-main">
+        <h1>Статистика сервиса</h1>
+
+        <p>
+            Статистические показатели рассчитываются
+            по данным информационной системы.
+        </p>
+
+        <section>
+            <h2>Общие показатели</h2>
+
+            <dl>
+                <dt>Количество пользователей</dt>
+                <dd data-stat="users">{{.Summary.TotalUsers}}</dd>
+
+                <dt>Количество автомобилей</dt>
+                <dd data-stat="cars">{{.Summary.TotalCars}}</dd>
+
+                <dt>Всего аренд</dt>
+                <dd data-stat="rentals">{{.Summary.TotalRentals}}</dd>
+
+                <dt>Средняя продолжительность завершённой аренды, мин</dt>
+                <dd data-stat="average-duration">{{.Summary.AverageDuration}}</dd>
+            </dl>
+
+            <p>
+                Средняя продолжительность рассчитывается
+                по фактическому времени завершённых аренд.
+                При их отсутствии показатель равен нулю.
+            </p>
+        </section>
+
+        <section>
+            <h2>Состояние автопарка</h2>
+
+            <dl>
+                <dt>Свободные автомобили</dt>
+                <dd data-stat="available">{{.Summary.AvailableCars}}</dd>
+
+                <dt>Автомобили в аренде</dt>
+                <dd data-stat="rented">{{.Summary.RentedCars}}</dd>
+
+                <dt>Автомобили на обслуживании</dt>
+                <dd data-stat="maintenance">{{.Summary.MaintenanceCars}}</dd>
+            </dl>
+        </section>
+
+        <section>
+            <h2>Состояние аренд</h2>
+
+            <dl>
+                <dt>Активные аренды</dt>
+                <dd data-stat="active-rentals">{{.Summary.ActiveRentals}}</dd>
+
+                <dt>Завершённые аренды</dt>
+                <dd data-stat="completed-rentals">{{.Summary.CompletedRentals}}</dd>
+            </dl>
+        </section>
+
+        {{if .Finance}}
+        <section>
+            <h2>Финансовые показатели</h2>
+
+            <dl>
+                <dt>Средняя стоимость завершённой аренды, ₽</dt>
+                <dd data-stat="average-cost">{{.Finance.AverageCost}}</dd>
+
+                <dt>Расчётная выручка по завершённым арендам, ₽</dt>
+                <dd data-stat="revenue">{{.Finance.Revenue}}</dd>
+            </dl>
+
+            <p>
+                Показатели рассчитываются по сохранённой
+                стоимости завершённых поездок.
+                Реальное списание денежных средств
+                в системе не производится.
+            </p>
+        </section>
+        {{end}}
+
+        <section>
+            <h2>Динамика аренд за последние 12 месяцев</h2>
+
+            <p>
+                Учитываются аренды, начатые
+                в соответствующем месяце.
+                Календарные границы определяются в UTC.
+            </p>
+
+            <div id="monthly-chart"
+                class="chart-container"
+                role="region"
+                aria-label="Гистограмма аренд по месяцам"
+                tabindex="0"
+                hidden>
+            </div>
+
+            {{if .Monthly}}
+            <div class="table-wrap" role="region" aria-label="Таблица данных" tabindex="0">
+            <table id="monthly-rentals">
+                <thead>
+                    <tr>
+                        <th>Месяц</th>
+                        <th>Количество аренд</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {{range .Monthly}}
+                    <tr data-month="{{.Month}}" data-count="{{.RentalCount}}">
+                        <td>{{.Month}}</td>
+                        <td>{{.RentalCount}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            </div>
+            {{else}}
+            <p>Статистические данные за период отсутствуют.</p>
+            {{end}}
+        </section>
+
+        <section>
+            <h2>Популярные автомобили</h2>
+
+            <p>
+                До пяти автомобилей с наибольшим
+                количеством завершённых аренд.
+            </p>
+
+            <div id="popular-chart"
+                class="chart-container"
+                role="region"
+                aria-label="Диаграмма популярных автомобилей"
+                tabindex="0"
+                hidden>
+            </div>
+
+            {{if .Popular}}
+            <div class="table-wrap" role="region" aria-label="Таблица данных" tabindex="0">
+            <table id="popular-cars">
+                <thead>
+                    <tr>
+                        <th>Автомобиль</th>
+                        <th>Государственный номер</th>
+                        <th>Завершённые аренды</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {{range .Popular}}
+                    <tr data-id="{{.CarID}}" data-count="{{.RentalCount}}">
+                        <td>
+                            <a href="/cars/{{.CarID}}">
+                                {{.Brand}} {{.Model}}
+                            </a>
+                        </td>
+
+                        <td>{{.PlateNumber}}</td>
+                        <td>{{.RentalCount}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            </div>
+            {{else}}
+            <p>
+                Пока нет завершённых аренд
+                для определения популярных автомобилей.
+            </p>
+            {{end}}
+        </section>
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "about"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Об авторе — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <h1>Об авторе</h1>
+
+        <p>Сведения об авторе и разработке учебного проекта.</p>
+
+        <section>
+            <h2>Общая информация</h2>
+
+            <dl>
+                <dt>Фамилия, имя, отчество</dt>
+                <dd>{{.Author.FullName}}</dd>
+
+                <dt>Учебная группа</dt>
+                <dd>{{.Author.Group}}</dd>
+
+                <dt>Учебное заведение</dt>
+                <dd>{{.Author.University}}</dd>
+
+                <dt>Курс</dt>
+                <dd>{{.Author.Course}}</dd>
+
+                <dt>Направление подготовки</dt>
+                <dd>{{.Author.Direction}}</dd>
+
+                <dt>Руководитель курсовой работы</dt>
+                <dd>{{.Author.Supervisor}}</dd>
+
+                <dt>Контактные данные</dt>
+                <dd>
+                    {{if .Author.Contact}}
+                    {{.Author.Contact}}
+                    {{else}}
+                    Будут уточнены автором
+                    {{end}}
+                </dd>
+            </dl>
+        </section>
+
+        <section>
+            <h2>О проекте</h2>
+
+            <dl>
+                <dt>Тема курсовой работы</dt>
+                <dd>{{.Author.Topic}}</dd>
+
+                <dt>Дата начала разработки</dt>
+                <dd>
+                    {{if .Author.StartedAt}}
+                    {{.Author.StartedAt}}
+                    {{else}}
+                    Будет уточнена автором
+                    {{end}}
+                </dd>
+
+                <dt>Дата завершения разработки</dt>
+                <dd>
+                    {{if .Author.CompletedAt}}
+                    {{.Author.CompletedAt}}
+                    {{else}}
+                    Разработка продолжается
+                    {{end}}
+                </dd>
+            </dl>
+
+            <p>
+                Проект предназначен для информационного
+                сопровождения работы сервиса каршеринга:
+                просмотра автопарка, управления арендой,
+                учётными записями и справочниками,
+                а также анализа статистических данных.
+            </p>
+        </section>
+
+        <section>
+            <h2>Используемые технологии</h2>
+
+            <ul>
+                <li>Go — серверная часть и бизнес-логика.</li>
+                <li>PostgreSQL — хранение связанных данных.</li>
+                <li>GORM — объектно-реляционное отображение.</li>
+                <li>net/http — HTTP-сервер и маршрутизация.</li>
+                <li>html/template — формирование HTML-страниц.</li>
+                <li>BCrypt — хеширование паролей.</li>
+                <li>HTML — структура пользовательского интерфейса.</li>
+                <li>CSS — адаптивное визуальное оформление интерфейса.</li>
+                <li>JavaScript — интерактивные элементы, диаграммы и информационный таймер аренды.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Опыт работы с технологиями</h2>
+
+            <p>
+                В процессе разработки проекта получен
+                практический опыт построения веб-приложения
+                на языке Go, проектирования реляционной базы
+                данных PostgreSQL, использования ORM GORM,
+                организации серверных сессий, разграничения
+                доступа пользователей и создания HTML-шаблонов.
+            </p>
+
+            <p>
+                При разработке применяются модульное
+                и интеграционное тестирование,
+                проверка HTTP-запросов и анализ исходного кода.
+            </p>
+        </section>
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
