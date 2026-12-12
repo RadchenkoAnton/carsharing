@@ -1,0 +1,662 @@
+{{define "app-header"}}
+<header class="app-header">
+    <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">CS</span>
+        <span>CarSharing</span>
+    </a>
+
+    <nav aria-label="Основная навигация">
+        <a href="/">Главная</a>
+        <a href="/cars">Автопарк</a>
+        {{if .IsAdmin}}
+        <a href="/rentals">Все аренды</a>
+        {{else}}
+        <a href="/rentals">Мои аренды</a>
+        {{end}}
+        {{if .IsAdmin}}
+        <a href="/admin/tariffs">Тарифы</a>
+        <a href="/admin/zones">Зоны размещения</a>
+        <a href="/admin/users">Пользователи</a>
+        {{end}}
+        <a href="/profile">Личный кабинет</a>
+        <a href="/stats">Статистика</a>
+        <a href="/about">Об авторе</a>
+    </nav>
+
+    <p class="header-user">{{.Identity.FullName}}</p>
+
+    <form method="post" action="/logout" class="logout-form">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit">Выйти</button>
+    </form>
+</header>
+{{end}}
+
+{{define "app-footer"}}
+<footer class="app-footer">
+    Информационно-справочная система сервиса каршеринга
+</footer>
+{{end}}
+
+{{define "pagination"}}
+<nav aria-label="Страницы результатов">
+    {{if .PreviousURL}}
+    <a href="{{.PreviousURL}}">Предыдущая</a>
+    {{end}}
+
+    <span>
+        Страница {{.Page.Number}} из {{.Page.TotalPages}}
+    </span>
+
+    {{if .NextURL}}
+    <a href="{{.NextURL}}">Следующая</a>
+    {{end}}
+
+    {{if .Page.Total}}
+    <p>
+        Записи {{.Page.FirstItem}}–{{.Page.LastItem}}
+        из {{.Page.Total}}
+    </p>
+    {{else}}
+    <p>Записей не найдено</p>
+    {{end}}
+</nav>
+{{end}}
+
+{{define "sorting-fields"}}
+<p>
+    <label for="sort">Сортировка</label>
+    <select name="sort" id="sort">
+        {{range .SortOptions}}
+        <option value="{{.Key}}" {{if eq .Key ($.Filter.Get "sort")}}selected{{end}}>
+            {{.Label}}
+        </option>
+        {{end}}
+    </select>
+</p>
+
+<p>
+    <label for="direction">Порядок</label>
+    <select name="direction" id="direction">
+        <option value="asc" {{if eq (.Filter.Get "direction") "asc"}}selected{{end}}>
+            По возрастанию
+        </option>
+        <option value="desc" {{if eq (.Filter.Get "direction") "desc"}}selected{{end}}>
+            По убыванию
+        </option>
+    </select>
+</p>
+
+<p>
+    <label for="size">Записей на странице</label>
+    <input
+        type="number"
+        id="size"
+        name="size"
+        min="1"
+        max="100"
+        value="{{.Page.Size}}">
+</p>
+{{end}}
+
+{{define "cars"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Автопарк — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <h1>Автопарк</h1>
+        <p>Автомобили сервиса, действующие тарифы и зоны размещения.</p>
+
+        {{if .IsAdmin}}
+        <p>
+            <a href="/admin/cars/new">Добавить автомобиль</a>
+        </p>
+        {{end}}
+
+        <form method="get" action="/cars" class="filter-form">
+            <p>
+                <label for="q">Поиск</label>
+                <input id="q" name="q" type="search"
+                    maxlength="255"
+                    value="{{.Filter.Get "q"}}"
+                    placeholder="Марка, модель, номер, тариф или зона">
+            </p>
+
+            <p>
+                <label for="status">Статус</label>
+                <select id="status" name="status">
+                    <option value="">Все статусы</option>
+                    <option value="available" {{if eq (.Filter.Get "status") "available"}}selected{{end}}>
+                        Свободен
+                    </option>
+                    <option value="rented" {{if eq (.Filter.Get "status") "rented"}}selected{{end}}>
+                        В аренде
+                    </option>
+                    <option value="maintenance" {{if eq (.Filter.Get "status") "maintenance"}}selected{{end}}>
+                        На обслуживании
+                    </option>
+                </select>
+            </p>
+
+            <p>
+                <label for="min_price">Цена от, ₽/мин</label>
+                <input name="min_price" id="min_price"
+                    type="text" inputmode="decimal"
+                    value="{{.Filter.Get "min_price"}}">
+            </p>
+
+            <p>
+                <label for="max_price">Цена до, ₽/мин</label>
+                <input name="max_price" id="max_price"
+                    type="text" inputmode="decimal"
+                    value="{{.Filter.Get "max_price"}}">
+            </p>
+
+            <p>
+            <label for="zone_id">Зона размещения</label>
+
+            <select name="zone_id" id="zone_id">
+                <option value="">Все зоны</option>
+
+                {{range .FilterZones}}
+                <option value="{{.ID}}"
+                    {{if eq (printf "%d" .ID) ($.Filter.Get "zone_id")}}selected{{end}}>
+                    {{.Name}}
+                </option>
+                {{end}}
+            </select>
+        </p>
+
+        <p>
+            <label for="tariff_id">Тариф</label>
+
+            <select name="tariff_id" id="tariff_id">
+                <option value="">Все тарифы</option>
+
+                {{range .FilterTariffs}}
+                <option value="{{.ID}}"
+                    {{if eq (printf "%d" .ID) ($.Filter.Get "tariff_id")}}selected{{end}}>
+                    {{.Name}} — {{money .PricePerMinute}} ₽/мин
+                </option>
+                {{end}}
+            </select>
+        </p>
+
+            {{template "sorting-fields" .}}
+
+            <div class="filter-actions">
+                <button type="submit">Применить фильтры</button>
+                <a href="/cars">Сбросить</a>
+            </div>
+        </form>
+
+        <p>Найдено автомобилей: {{.Page.Total}}</p>
+
+        {{if .Cars}}
+        <div class="table-wrap" role="region" aria-label="Таблица данных" tabindex="0">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Автомобиль</th>
+                    <th>Госномер</th>
+                    <th>Год выпуска</th>
+                    <th>Зона</th>
+                    <th>Тариф</th>
+                    <th>Цена, ₽/мин</th>
+                    <th>Статус</th>
+                    <th>Действие</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Cars}}
+                <tr data-id="{{.ID}}">
+                    <td>{{.ID}}</td>
+                    <td>{{.Brand}} {{.Model}}</td>
+                    <td>{{.PlateNumber}}</td>
+                    <td>{{.Year}}</td>
+                    <td>
+                        <a href="/cars?zone_id={{.ZoneID}}">
+                            {{.Zone.Name}}
+                        </a>
+                    </td>
+                    <td>
+                        <a href="/cars?tariff_id={{.TariffID}}">
+                            {{.Tariff.Name}}
+                        </a>
+                    </td>
+                    <td>{{money .Tariff.PricePerMinute}}</td>
+                    <td>
+                        <span class="status-badge" data-status="{{.Status}}">
+                            {{carStatus .Status}}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="/cars/{{.ID}}">Подробнее</a>
+                        {{if $.IsAdmin}}
+                            {{if ne .Status "rented"}}
+                            <a href="/admin/cars/{{.ID}}/edit">
+                                Редактировать
+                            </a>
+                            {{end}}
+                        {{end}}
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        </div>
+        {{else}}
+        <p>Автомобили, соответствующие фильтрам, отсутствуют.</p>
+        {{end}}
+
+        {{template "pagination" .}}
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "car"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Автомобиль — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <a href="/cars">Вернуться в автопарк</a>
+
+        <h1>{{.Car.Brand}} {{.Car.Model}}</h1>
+
+        <dl>
+            <dt>Номер записи</dt>
+            <dd>{{.Car.ID}}</dd>
+
+            <dt>Государственный номер</dt>
+            <dd>{{.Car.PlateNumber}}</dd>
+
+            <dt>Год выпуска</dt>
+            <dd>{{.Car.Year}}</dd>
+
+            <dt>Статус</dt>
+            <dd>
+                <span class="status-badge" data-status="{{.Car.Status}}">
+                    {{carStatus .Car.Status}}
+                </span>
+            </dd>
+
+            <dt>Зона размещения</dt>
+            <dd>{{.Car.Zone.Name}}</dd>
+
+            <dt>Тариф</dt>
+            <dd>{{.Car.Tariff.Name}}</dd>
+
+            <dt>Стоимость аренды</dt>
+            <dd>{{money .Car.Tariff.PricePerMinute}} ₽/мин</dd>
+        </dl>
+
+        {{if .Car.Tariff.Description}}
+        <p>{{.Car.Tariff.Description}}</p>
+        {{end}}
+
+        {{if .IsAdmin}}
+        <p>Аренда доступна только клиентским учётным записям.</p>
+        {{if ne .Car.Status "rented"}}
+        <p>
+            <a href="/admin/cars/{{.Car.ID}}/edit">
+                Редактировать автомобиль
+            </a>
+        </p>
+        {{else}}
+        <p>
+            Редактирование автомобиля во время аренды невозможно.
+        </p>
+        {{end}}
+        {{else if .Active}}
+        <p>У вас уже есть активная аренда.</p>
+        <a href="/rentals/{{.Active.ID}}">Открыть текущую аренду</a>
+        {{else if eq .Car.Status "available"}}
+        <p>
+            Стоимость рассчитывается поминутно с округлением вверх.
+            Минимальная оплачиваемая продолжительность — одна минута.
+        </p>
+
+        <form method="post" action="/rentals/start">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="car_id" value="{{.Car.ID}}">
+            <button type="submit">Начать аренду</button>
+        </form>
+        {{else}}
+        <p>В настоящий момент автомобиль недоступен для аренды.</p>
+        {{end}}
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "rentals"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Аренды — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        {{if .IsAdmin}}
+        <h1>Все аренды</h1>
+        {{else}}
+        <h1>Мои аренды</h1>
+        {{end}}
+
+        {{if .Active}}
+        <section>
+            <h2>Активная аренда</h2>
+            <p>{{.Active.Car.Brand}} {{.Active.Car.Model}}</p>
+            <p>Начало: {{dateTime .Active.StartedAt}} UTC</p>
+            <a href="/rentals/{{.Active.ID}}">Открыть аренду</a>
+        </section>
+        {{end}}
+
+        <form method="get" action="/rentals" class="filter-form">
+            <p>
+                <label for="q">Поиск</label>
+                <input name="q" id="q"
+                    type="search" maxlength="255"
+                    value="{{.Filter.Get "q"}}">
+            </p>
+
+            <p>
+                <label for="status">Статус</label>
+                <select name="status" id="status">
+                    <option value="">Все аренды</option>
+                    <option value="active" {{if eq (.Filter.Get "status") "active"}}selected{{end}}>
+                        Активные
+                    </option>
+                    <option value="completed" {{if eq (.Filter.Get "status") "completed"}}selected{{end}}>
+                        Завершённые
+                    </option>
+                </select>
+            </p>
+
+            <p>
+                <label for="date_from">Дата начала периода, UTC</label>
+                <input name="date_from" id="date_from"
+                    type="date"
+                    value="{{.Filter.Get "date_from"}}">
+            </p>
+
+            <p>
+                <label for="date_to">Дата конца периода, UTC</label>
+                <input name="date_to" id="date_to"
+                    type="date"
+                    value="{{.Filter.Get "date_to"}}">
+            </p>
+
+            <p>
+                <label for="car_id">Номер автомобиля</label>
+                <input name="car_id" id="car_id"
+                    type="number" min="1"
+                    value="{{.Filter.Get "car_id"}}">
+            </p>
+
+            {{if .IsAdmin}}
+            <p>
+                <label for="user_id">Номер пользователя</label>
+                <input name="user_id" id="user_id"
+                    type="number" min="1"
+                    value="{{.Filter.Get "user_id"}}">
+            </p>
+            {{end}}
+
+            {{template "sorting-fields" .}}
+
+            <div class="filter-actions">
+                <button type="submit">Применить фильтры</button>
+                <a href="/rentals">Сбросить</a>
+            </div>
+        </form>
+
+        <p>Найдено аренд: {{.Page.Total}}</p>
+
+        {{if .Rentals}}
+        <div class="table-wrap" role="region" aria-label="Таблица данных" tabindex="0">
+        <table>
+            <thead>
+                <tr>
+                    <th>Номер аренды</th>
+                    <th>Автомобиль</th>
+                    {{if .IsAdmin}}
+                    <th>Пользователь</th>
+                    {{end}}
+                    <th>Начало, UTC</th>
+                    <th>Завершение, UTC</th>
+                    <th>Цена минуты, ₽</th>
+                    <th>Стоимость, ₽</th>
+                    <th>Статус</th>
+                    <th>Действие</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Rentals}}
+                <tr data-id="{{.ID}}">
+                    <td>{{.ID}}</td>
+                    <td>{{.Car.Brand}} {{.Car.Model}}</td>
+                    {{if $.IsAdmin}}
+                    <td>{{.User.FullName}}</td>
+                    {{end}}
+                    <td>{{dateTime .StartedAt}}</td>
+                    <td>{{endTime .EndedAt}}</td>
+                    <td>{{money .PricePerMinute}}</td>
+                    <td>
+                        {{if .EndedAt}}
+                        {{money .TotalCost}}
+                        {{else}}
+                        —
+                        {{end}}
+                    </td>
+                    <td>
+                        {{if .EndedAt}}
+                        <span class="status-badge" data-status="completed">
+                            Завершена
+                        </span>
+                        {{else}}
+                        <span class="status-badge" data-status="active">
+                            Активна
+                        </span>
+                        {{end}}
+                    </td>
+                    <td>
+                        <a href="/rentals/{{.ID}}">Подробнее</a>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        </div>
+        {{else}}
+        <p>Аренды, соответствующие фильтрам, отсутствуют.</p>
+        {{end}}
+
+        {{template "pagination" .}}
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "rental"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Аренда — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main>
+        <a href="/rentals">Вернуться к списку аренд</a>
+
+        <h1>Аренда №{{.Rental.ID}}</h1>
+
+        <dl>
+            <dt>Автомобиль</dt>
+            <dd>
+                <a href="/cars/{{.Rental.CarID}}">
+                    {{.Rental.Car.Brand}} {{.Rental.Car.Model}}
+                </a>
+            </dd>
+
+            <dt>Государственный номер</dt>
+            <dd>{{.Rental.Car.PlateNumber}}</dd>
+
+            {{if .IsAdmin}}
+            <dt>Пользователь</dt>
+            <dd>{{.Rental.User.FullName}}</dd>
+            {{end}}
+
+            <dt>Начало аренды, UTC</dt>
+            <dd>{{dateTime .Rental.StartedAt}}</dd>
+
+            <dt>Завершение аренды, UTC</dt>
+            <dd>{{endTime .Rental.EndedAt}}</dd>
+
+            <dt>Тариф на момент начала</dt>
+            <dd>{{money .Rental.PricePerMinute}} ₽/мин</dd>
+
+            <dt>Статус</dt>
+            <dd>
+                {{if .Rental.EndedAt}}
+                        <span class="status-badge" data-status="completed">
+                            Завершена
+                        </span>
+                        {{else}}
+                        <span class="status-badge" data-status="active">
+                            Активна
+                        </span>
+                        {{end}}
+            </dd>
+
+            <dt>Итоговая стоимость</dt>
+            <dd>
+                {{if .Rental.EndedAt}}
+                {{money .Rental.TotalCost}} ₽
+                {{else}}
+                Будет рассчитана после завершения
+                {{end}}
+            </dd>
+        </dl>
+
+        {{if not .Rental.EndedAt}}
+            {{if not .IsAdmin}}
+                {{template "rental-timer" .}}
+            {{end}}
+        {{end}}
+
+        {{if not .Rental.EndedAt}}
+        {{if not .IsAdmin}}
+        <form method="post"
+    action="/rentals/{{.Rental.ID}}/finish"
+    data-confirm="Завершить аренду? Сервер рассчитает окончательную стоимость поездки.">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <button type="submit">Завершить аренду</button>
+        </form>
+        {{end}}
+        {{end}}
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "app-error"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ошибка — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main class="error-main">
+        <h1>Не удалось выполнить операцию</h1>
+        <p role="alert">{{.ErrorMessage}}</p>
+        <a href="{{.BackURL}}" class="button-link button-secondary">
+            Вернуться назад
+        </a>
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "rental-timer"}}
+<section class="rental-timer"
+    data-rental-timer
+    data-started-ms="{{.Rental.StartedAt.UnixMilli}}"
+    data-server-ms="{{.ServerTimeMillis}}"
+    data-price-kopecks="{{.Rental.PricePerMinute}}"
+    hidden>
+
+    <h2>Текущая поездка</h2>
+
+    <div class="timer-grid">
+        <div class="timer-card">
+            <p>Продолжительность</p>
+            <output class="timer-value" data-elapsed>
+                00:00:00
+            </output>
+        </div>
+
+        <div class="timer-card">
+            <p>Предварительная стоимость</p>
+            <output class="timer-value" data-estimated-cost>
+                —
+            </output>
+        </div>
+    </div>
+
+    <p class="timer-note">
+        Стоимость приблизительная.
+        Окончательная сумма рассчитывается сервером
+        после завершения аренды.
+        Обновите страницу, если поездка была завершена
+        в другом окне.
+    </p>
+</section>
+{{end}}
