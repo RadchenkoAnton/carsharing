@@ -1,0 +1,283 @@
+{{define "login"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body class="auth-page">
+    <header class="auth-header">
+        <a href="/" class="brand">
+            <span class="brand-mark" aria-hidden="true">CS</span>
+            <span>CarSharing</span>
+        </a>
+    </header>
+
+    <main class="auth-main">
+        <h1>Вход в систему</h1>
+        <p>Войдите, чтобы воспользоваться сервисом каршеринга.</p>
+
+        {{if .Registered}}
+        <p role="status">
+            Регистрация успешно завершена. Войдите в свою учётную запись.
+        </p>
+        {{end}}
+
+        {{if .Error}}
+        <p role="alert">{{.Error}}</p>
+        {{end}}
+
+        <form method="post" action="/login">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+            <p>
+                <label for="email">Электронная почта</label>
+                <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    value="{{.Email}}"
+                    maxlength="255"
+                    autocomplete="username"
+                    required>
+            </p>
+
+            <p>
+                <label for="password">Пароль</label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required>
+            </p>
+
+            <button type="submit">Войти</button>
+        </form>
+
+        <p>
+            Нет учётной записи?
+            <a href="/register">Зарегистрироваться</a>
+        </p>
+    </main>
+
+    <footer>
+        Информационно-справочная система сервиса каршеринга
+    </footer>
+</body>
+</html>
+{{end}}
+
+{{define "register"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Регистрация — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body class="auth-page">
+    <header class="auth-header">
+        <a href="/" class="brand">
+            <span class="brand-mark" aria-hidden="true">CS</span>
+            <span>CarSharing</span>
+        </a>
+    </header>
+
+    <main class="auth-main">
+        <h1>Регистрация</h1>
+        <p>Создайте учётную запись клиента сервиса.</p>
+
+        {{if .Error}}
+        <p role="alert">{{.Error}}</p>
+        {{end}}
+
+        <form method="post" action="/register">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+            <p>
+                <label for="full_name">Фамилия, имя, отчество</label>
+                <input
+                    id="full_name"
+                    name="full_name"
+                    type="text"
+                    value="{{.FullName}}"
+                    minlength="2"
+                    maxlength="150"
+                    autocomplete="name"
+                    required>
+
+                {{with index .Fields "full_name"}}
+                <span role="alert">{{.}}</span>
+                {{end}}
+            </p>
+
+            <p>
+                <label for="email">Электронная почта</label>
+                <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    value="{{.Email}}"
+                    maxlength="255"
+                    autocomplete="email"
+                    required>
+
+                {{with index .Fields "email"}}
+                <span role="alert">{{.}}</span>
+                {{end}}
+            </p>
+
+            <p>
+                <label for="password">Пароль</label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required>
+
+                {{with index .Fields "password"}}
+                <span role="alert">{{.}}</span>
+                {{end}}
+            </p>
+
+            <p>
+                <label for="password_confirmation">
+                    Повторите пароль
+                </label>
+
+                <input
+                    id="password_confirmation"
+                    name="password_confirmation"
+                    type="password"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required>
+
+                {{with index .Fields "password_confirmation"}}
+                <span role="alert">{{.}}</span>
+                {{end}}
+            </p>
+
+            <button type="submit">Зарегистрироваться</button>
+        </form>
+
+        <p>
+            Уже есть учётная запись?
+            <a href="/login">Войти</a>
+        </p>
+    </main>
+
+    <footer>
+        Информационно-справочная система сервиса каршеринга
+    </footer>
+</body>
+</html>
+{{end}}
+
+{{define "home"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Главная — CarSharing</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+    {{template "app-header" .}}
+
+    <main class="home-main">
+        <h1>Добро пожаловать, {{.Identity.FullName}}!</h1>
+
+        <p>Электронная почта: {{.Identity.Email}}</p>
+
+        {{if .IsAdmin}}
+        <p>Роль: Администратор</p>
+        <p>Просматривайте автопарк и сведения обо всех арендах.</p>
+        {{else}}
+        <p>Роль: Клиент</p>
+        <p>Выбирайте автомобили, начинайте аренду и просматривайте историю поездок.</p>
+        {{end}}
+
+        <div class="home-grid">
+        <section>
+            <h2>Автопарк</h2>
+            <p>Автомобили, тарифы и зоны размещения.</p>
+            <a href="/cars" class="button-link button-secondary">Открыть автопарк</a>
+        </section>
+
+        <section>
+            {{if .IsAdmin}}
+            <h2>Все аренды</h2>
+            {{else}}
+            <h2>Мои аренды</h2>
+            {{end}}
+
+            <p>Текущие и завершённые поездки.</p>
+            <a href="/rentals" class="button-link button-secondary">Открыть список аренд</a>
+        </section>
+        <section>
+            <h2>Личный кабинет</h2>
+            <p>Персональные данные и изменение пароля.</p>
+            <a href="/profile" class="button-link button-secondary">Открыть личный кабинет</a>
+        </section>
+
+        <section>
+            <h2>Статистика сервиса</h2>
+            <p>
+                Общие показатели, динамика аренд
+                и популярные автомобили.
+            </p>
+            <a href="/stats" class="button-link button-secondary">Открыть статистику</a>
+        </section>
+
+        <section>
+            <h2>Об авторе</h2>
+            <p>Сведения об авторе и технологиях проекта.</p>
+            <a href="/about" class="button-link button-secondary">Открыть страницу «Об авторе»</a>
+        </section>
+
+        {{if .IsAdmin}}
+        <section class="admin-dashboard">
+            <h2>Административное управление</h2>
+
+            <ul>
+                <li>
+                    <a href="/admin/cars/new" class="button-link button-secondary">
+                        Добавить автомобиль
+                    </a>
+                </li>
+                <li>
+                    <a href="/admin/tariffs" class="button-link button-secondary">
+                        Управление тарифами
+                    </a>
+                </li>
+                <li>
+                    <a href="/admin/zones" class="button-link button-secondary">
+                        Управление зонами размещения
+                    </a>
+                </li>
+                <li>
+                    <a href="/admin/users" class="button-link button-secondary">
+                        Управление пользователями
+                    </a>
+                </li>
+            </ul>
+        </section>
+        {{end}}
+        </div>
+    </main>
+
+    {{template "app-footer" .}}
+</body>
+</html>
+{{end}}
