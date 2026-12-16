@@ -330,6 +330,8 @@ func newServer(
 		serveJavaScript,
 	)
 
+	registerSwaggerRoutes(mux)
+
 	server.handler = requestSecurity(mux)
 
 	return server

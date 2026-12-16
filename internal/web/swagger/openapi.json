@@ -1,0 +1,3503 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CarSharing",
+    "version": "1.0.0",
+    "description": "Документация существующего веб-приложения на Go net/http и html/template. Это серверные HTML-страницы и обычные формы; отдельного JSON REST API нет.\n\n**Режим просмотра.** Try it out отключён для всех методов. Cookie HttpOnly нельзя задать из JavaScript Swagger UI; Swagger UI не извлекает скрытые CSRF-поля и не воспроизводит жизненный цикл форм. Вход, выход и действия выполняйте через обычный интерфейс приложения. Не переносите токены/пароли в документацию.\n\n**Общие правила.** POST принимает application/x-www-form-urlencoded, один csrf_token и единственное значение каждого ожидаемого поля, включая пустое description. Нужен совпадающий Origin, либо Referer при отсутствии Origin. Host разрешён только 127.0.0.1 с допустимым портом. Тело ограничено 64 KiB. Все страницы проходят неизменённый security middleware; CSP не ослаблена. Ответы — text/html, служебные ошибки могут быть text/plain; 303 задаёт переход GET по Location. Неподдерживаемые методы: 405 с Allow; неизвестные пути: 404. GET-маршруты net/http также принимают HEAD с теми же заголовками без тела.\n\n**Параметры списков.** Пустые необязательные фильтры снимают ограничение. Известные query-поля принимаются один раз; неизвестные игнорируются. Числа должны помещаться в серверные типы. Для параметров page/size описана нормализация, поэтому схема не выдаёт её за отказ. UI работает автономно: спецификация и ресурсы встроены, CDN и внешний валидатор отключены.",
+    "contact": {
+      "name": "Радченко Антон Дмитриевич",
+      "email": "245182@edu.fa.ru"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Тот же локальный сервер, с которого открыта документация (обычно http://127.0.0.1:8080)."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Навигация",
+      "description": "Главная страница"
+    },
+    {
+      "name": "Аутентификация",
+      "description": "Регистрация, вход, выход и серверные cookie"
+    },
+    {
+      "name": "Автопарк",
+      "description": "Каталог, карточки и фильтры"
+    },
+    {
+      "name": "Аренда",
+      "description": "Поездки и история"
+    },
+    {
+      "name": "Управление автомобилями",
+      "description": "Администратор: формы и операции автопарка"
+    },
+    {
+      "name": "Управление тарифами",
+      "description": "Администратор: тарифные планы"
+    },
+    {
+      "name": "Управление зонами",
+      "description": "Администратор: зоны размещения"
+    },
+    {
+      "name": "Пользователи",
+      "description": "Администратор: пользователи и роли"
+    },
+    {
+      "name": "Личный кабинет",
+      "description": "Профиль и пароль"
+    },
+    {
+      "name": "Статистика",
+      "description": "HTML-таблицы и диаграммы"
+    },
+    {
+      "name": "Об авторе",
+      "description": "Сведения об авторе"
+    },
+    {
+      "name": "Служебные",
+      "description": "Проверка работоспособности HTTP"
+    },
+    {
+      "name": "Ресурсы",
+      "description": "CSS и JavaScript существующего интерфейса"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Навигация"
+        ],
+        "summary": "Главная страница",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. ",
+        "operationId": "get_home",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /{$}",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "Служебные"
+        ],
+        "summary": "Работоспособность HTTP-сервера",
+        "description": "Доступ: любой посетитель. GET не требует CSRF. Liveness, не проверяет доступность БД.",
+        "operationId": "get_healthz",
+        "x-role": "PUBLIC",
+        "x-go-route": "GET /healthz",
+        "responses": {
+          "200": {
+            "description": "HTTP-сервер отвечает.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "OK\n"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          }
+        },
+        "security": []
+      }
+    },
+    "/login": {
+      "get": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Форма входа",
+        "description": "Доступ: любой посетитель. GET не требует CSRF. Выдаёт guest-cookie и скрытое поле csrf_token для соответствующего POST. Cookie HttpOnly, SameSite=Strict, срок 30 минут.",
+        "operationId": "get_login",
+        "x-role": "PUBLIC",
+        "x-go-route": "GET /login",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "carsharing_guest_csrf, если пригодная cookie ещё не существует; Path=/, HttpOnly, SameSite=Strict."
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "name": "registered",
+            "in": "query",
+            "required": false,
+            "description": "Значение 1 показывает сообщение об успешной регистрации.",
+            "schema": {
+              "type": "string",
+              "description": "Значение 1 показывает сообщение об успешной регистрации."
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Войти и создать серверную сессию",
+        "description": "Доступ: любой посетитель. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Пароль проверяется BCrypt. Создаёт новую сессию и отзывает прежнюю сессию этого браузера при наличии. Cookie Secure зависит от TLS; при локальном HTTP false.",
+        "operationId": "post_login",
+        "x-role": "Гость",
+        "x-go-route": "POST /login",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "description": "Неверный email или пароль. HTML-форма входа с безопасным сообщением об ошибке.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Вход: carsharing_session (Path=/; HttpOnly; SameSite=Strict; Expires; Max-Age), гостевая cookie очищается. Регистрация: очищается только гостевая cookie; сессия не создаётся."
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "security": [
+          {
+            "GuestCSRFCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register": {
+      "get": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Форма регистрации",
+        "description": "Доступ: любой посетитель. GET не требует CSRF. Выдаёт guest-cookie и скрытое поле csrf_token для соответствующего POST. Cookie HttpOnly, SameSite=Strict, срок 30 минут.",
+        "operationId": "get_register",
+        "x-role": "PUBLIC",
+        "x-go-route": "GET /register",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "carsharing_guest_csrf, если пригодная cookie ещё не существует; Path=/, HttpOnly, SameSite=Strict."
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Зарегистрировать клиента",
+        "description": "Доступ: любой посетитель. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Регистрация всегда создаёт USER; поле role не принимается. ",
+        "operationId": "post_register",
+        "x-role": "Гость",
+        "x-go-route": "POST /register",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/login?registered=1",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Вход: carsharing_session (Path=/; HttpOnly; SameSite=Strict; Expires; Max-Age), гостевая cookie очищается. Регистрация: очищается только гостевая cookie; сессия не создаётся."
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "GuestCSRFCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Выйти из текущей сессии",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Удаляет текущую серверную сессию и очищает cookie. Не отзывает другие сессии.",
+        "operationId": "post_logout",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "POST /logout",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/login",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CSRFForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cars": {
+      "get": {
+        "tags": [
+          "Автопарк"
+        ],
+        "summary": "Каталог автомобилей",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Поиск по марке, модели, их сочетанию, госномеру, тарифу и зоне. Все фильтры сочетаются. min_price не больше max_price. Неизвестные query-ключи игнорируются; повтор известного — 400. Пустая выдача — 200.",
+        "operationId": "get_cars",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /cars",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+            "schema": {
+              "type": "string",
+              "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Ключ сортировки из разрешённого списка.",
+            "schema": {
+              "type": "string",
+              "description": "Ключ сортировки из разрешённого списка.",
+              "enum": [
+                "id",
+                "brand",
+                "model",
+                "year",
+                "price",
+                "status",
+                "zone",
+                "tariff"
+              ],
+              "default": "id"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "description": "Направление сортировки.",
+            "schema": {
+              "type": "string",
+              "description": "Направление сортировки.",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+            "schema": {
+              "type": "integer",
+              "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+            "schema": {
+              "type": "integer",
+              "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Статус автомобиля; пустое значение снимает фильтр.",
+            "schema": {
+              "type": "string",
+              "description": "Статус автомобиля; пустое значение снимает фильтр.",
+              "enum": [
+                "",
+                "available",
+                "rented",
+                "maintenance"
+              ]
+            }
+          },
+          {
+            "name": "zone_id",
+            "in": "query",
+            "required": false,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          },
+          {
+            "name": "tariff_id",
+            "in": "query",
+            "required": false,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          },
+          {
+            "name": "min_price",
+            "in": "query",
+            "required": false,
+            "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+            "schema": {
+              "type": "string",
+              "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+              "pattern": "^[0-9]+([.,][0-9]{1,2})?$"
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+            "schema": {
+              "type": "string",
+              "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+              "pattern": "^[0-9]+([.,][0-9]{1,2})?$"
+            }
+          }
+        ]
+      }
+    },
+    "/cars/{id}": {
+      "get": {
+        "tags": [
+          "Автопарк"
+        ],
+        "summary": "Карточка автомобиля",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. ",
+        "operationId": "get_cars_id",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /cars/{id}",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ]
+      }
+    },
+    "/rentals/start": {
+      "post": {
+        "tags": [
+          "Аренда"
+        ],
+        "summary": "Начать аренду",
+        "description": "Доступ: USER. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Владелец и цена определяются сервером. Одна активная аренда на клиента и автомобиль. ADMIN не может начинать аренду. Занятый/обслуживаемый автомобиль — 409; неверный car_id формы — 400. Историческая ставка сохраняется.",
+        "operationId": "post_rentals_start",
+        "x-role": "USER",
+        "x-go-route": "POST /rentals/start",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/rentals/{id}",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRentalForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rentals/{id}/finish": {
+      "post": {
+        "tags": [
+          "Аренда"
+        ],
+        "summary": "Завершить собственную аренду",
+        "description": "Доступ: USER. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Чужая аренда скрыта как 404, ADMIN получает 403. Повторное завершение — 409. Стоимость в копейках: max(1, ceil(длительность/минуту)) × сохранённая ставка. Значения цены/владельца/суммы из формы не используются.",
+        "operationId": "post_rentals_id_finish",
+        "x-role": "USER",
+        "x-go-route": "POST /rentals/{id}/finish",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/rentals/{id}",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CSRFForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rentals": {
+      "get": {
+        "tags": [
+          "Аренда"
+        ],
+        "summary": "История аренд",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. USER видит только свои поездки; user_id удаляется и не влияет на доступ, сортировка user доступна только ADMIN (для USER это 400). ADMIN видит общую историю и может фильтровать пользователя. Поиск: автомобиль/номер/ФИО/email. Даты UTC включительно. Пустая история — HTML 200.",
+        "operationId": "get_rentals",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /rentals",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+            "schema": {
+              "type": "string",
+              "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Ключ сортировки из разрешённого списка.",
+            "schema": {
+              "type": "string",
+              "description": "Ключ сортировки из разрешённого списка.",
+              "enum": [
+                "id",
+                "started_at",
+                "ended_at",
+                "cost",
+                "price",
+                "car",
+                "user"
+              ],
+              "default": "started_at"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "description": "Направление сортировки.",
+            "schema": {
+              "type": "string",
+              "description": "Направление сортировки.",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+            "schema": {
+              "type": "integer",
+              "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+            "schema": {
+              "type": "integer",
+              "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Статус аренды определяется ended_at.",
+            "schema": {
+              "type": "string",
+              "description": "Статус аренды определяется ended_at.",
+              "enum": [
+                "",
+                "active",
+                "completed"
+              ]
+            }
+          },
+          {
+            "name": "car_id",
+            "in": "query",
+            "required": false,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "description": "Только ADMIN. USER игнорирует этот параметр и видит собственные поездки.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "description": "Первая дата включительно, UTC; год 1900–9998.",
+            "schema": {
+              "type": "string",
+              "description": "Первая дата включительно, UTC; год 1900–9998.",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "description": "Последняя дата включительно, UTC; в SQL верхняя граница — начало следующего дня.",
+            "schema": {
+              "type": "string",
+              "description": "Последняя дата включительно, UTC; в SQL верхняя граница — начало следующего дня.",
+              "format": "date"
+            }
+          }
+        ]
+      }
+    },
+    "/rentals/{id}": {
+      "get": {
+        "tags": [
+          "Аренда"
+        ],
+        "summary": "Карточка аренды",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. USER — только своя запись; чужая скрывается как 404. ADMIN может просматривать любую.",
+        "operationId": "get_rentals_id",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /rentals/{id}",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ]
+      }
+    },
+    "/admin/cars": {
+      "get": {
+        "tags": [
+          "Управление автомобилями"
+        ],
+        "summary": "Список автомобилей",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. cars перенаправляет ADMIN на общий каталог /cars; параметры фильтрации вводятся на /cars.",
+        "operationId": "get_admin_cars",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "ADMIN: переход на /cars; гость: переход на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/cars или /login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/admin/cars/new": {
+      "get": {
+        "tags": [
+          "Управление автомобилями"
+        ],
+        "summary": "Форма: Создание автомобиля",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "get_admin_cars_new",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}/new",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Управление автомобилями"
+        ],
+        "summary": "Сохранить: Создание автомобиля",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "post_admin_cars_new",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/new",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/cars/{id}",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CarForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cars/{id}/edit": {
+      "get": {
+        "tags": [
+          "Управление автомобилями"
+        ],
+        "summary": "Форма: Редактирование автомобиля",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "get_admin_cars_id_edit",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}/{id}/edit",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Управление автомобилями"
+        ],
+        "summary": "Сохранить: Редактирование автомобиля",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "post_admin_cars_id_edit",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/{id}/edit",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/cars/{id}",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CarForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cars/{id}/delete": {
+      "post": {
+        "tags": [
+          "Управление автомобилями"
+        ],
+        "summary": "Удалить автомобиль",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Связанные записи защищены: автомобиль с историей, используемый тариф или зона не удаляются (409). DELETE HTTP-метод не зарегистрирован.",
+        "operationId": "post_admin_cars_id_delete",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/{id}/delete",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/cars",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CSRFForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/tariffs": {
+      "get": {
+        "tags": [
+          "Управление тарифами"
+        ],
+        "summary": "Список тарифов",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Таблица с поиском по имени/описанию, сортировкой и пагинацией.",
+        "operationId": "get_admin_tariffs",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+            "schema": {
+              "type": "string",
+              "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Ключ сортировки из разрешённого списка.",
+            "schema": {
+              "type": "string",
+              "description": "Ключ сортировки из разрешённого списка.",
+              "enum": [
+                "id",
+                "name",
+                "price"
+              ],
+              "default": "name"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "description": "Направление сортировки.",
+            "schema": {
+              "type": "string",
+              "description": "Направление сортировки.",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+            "schema": {
+              "type": "integer",
+              "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+            "schema": {
+              "type": "integer",
+              "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+              "default": 20
+            }
+          },
+          {
+            "name": "min_price",
+            "in": "query",
+            "required": false,
+            "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+            "schema": {
+              "type": "string",
+              "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+              "pattern": "^[0-9]+([.,][0-9]{1,2})?$"
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+            "schema": {
+              "type": "string",
+              "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется.",
+              "pattern": "^[0-9]+([.,][0-9]{1,2})?$"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/tariffs/new": {
+      "get": {
+        "tags": [
+          "Управление тарифами"
+        ],
+        "summary": "Форма: Создание тарифа",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. Цена формы тарифа передаётся в рублях, исторические цены аренд не меняются.",
+        "operationId": "get_admin_tariffs_new",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}/new",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Управление тарифами"
+        ],
+        "summary": "Сохранить: Создание тарифа",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. Цена формы тарифа передаётся в рублях, исторические цены аренд не меняются.",
+        "operationId": "post_admin_tariffs_new",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/new",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/admin/tariffs",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/tariffs/{id}/edit": {
+      "get": {
+        "tags": [
+          "Управление тарифами"
+        ],
+        "summary": "Форма: Редактирование тарифа",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. Цена формы тарифа передаётся в рублях, исторические цены аренд не меняются.",
+        "operationId": "get_admin_tariffs_id_edit",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}/{id}/edit",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Управление тарифами"
+        ],
+        "summary": "Сохранить: Редактирование тарифа",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. Цена формы тарифа передаётся в рублях, исторические цены аренд не меняются.",
+        "operationId": "post_admin_tariffs_id_edit",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/{id}/edit",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/admin/tariffs",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/tariffs/{id}/delete": {
+      "post": {
+        "tags": [
+          "Управление тарифами"
+        ],
+        "summary": "Удалить тариф",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Связанные записи защищены: автомобиль с историей, используемый тариф или зона не удаляются (409). DELETE HTTP-метод не зарегистрирован.",
+        "operationId": "post_admin_tariffs_id_delete",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/{id}/delete",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/admin/tariffs",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CSRFForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/zones": {
+      "get": {
+        "tags": [
+          "Управление зонами"
+        ],
+        "summary": "Список зон",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Таблица с поиском по имени/описанию, сортировкой и пагинацией.",
+        "operationId": "get_admin_zones",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+            "schema": {
+              "type": "string",
+              "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Ключ сортировки из разрешённого списка.",
+            "schema": {
+              "type": "string",
+              "description": "Ключ сортировки из разрешённого списка.",
+              "enum": [
+                "id",
+                "name"
+              ],
+              "default": "name"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "description": "Направление сортировки.",
+            "schema": {
+              "type": "string",
+              "description": "Направление сортировки.",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+            "schema": {
+              "type": "integer",
+              "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+            "schema": {
+              "type": "integer",
+              "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+              "default": 20
+            }
+          }
+        ]
+      }
+    },
+    "/admin/zones/new": {
+      "get": {
+        "tags": [
+          "Управление зонами"
+        ],
+        "summary": "Форма: Создание зоны",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "get_admin_zones_new",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}/new",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Управление зонами"
+        ],
+        "summary": "Сохранить: Создание зоны",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "post_admin_zones_new",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/new",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/admin/zones",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ZoneForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/zones/{id}/edit": {
+      "get": {
+        "tags": [
+          "Управление зонами"
+        ],
+        "summary": "Форма: Редактирование зоны",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "get_admin_zones_id_edit",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/{kind}/{id}/edit",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Управление зонами"
+        ],
+        "summary": "Сохранить: Редактирование зоны",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Ожидаемые поля формы обязательны для передачи; description может быть пустым. Для cars: редактирование арендованного запрещено, ссылки на тариф/зону проверяются; для тарифов/зон имя уникально. ",
+        "operationId": "post_admin_zones_id_edit",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/{id}/edit",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/admin/zones",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ZoneForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/zones/{id}/delete": {
+      "post": {
+        "tags": [
+          "Управление зонами"
+        ],
+        "summary": "Удалить зону",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Связанные записи защищены: автомобиль с историей, используемый тариф или зона не удаляются (409). DELETE HTTP-метод не зарегистрирован.",
+        "operationId": "post_admin_zones_id_delete",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/{kind}/{id}/delete",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/admin/zones",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CSRFForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": [
+          "Пользователи"
+        ],
+        "summary": "Список пользователей",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. Поиск по ФИО/email. Недопустимая роль фильтра — 400. Хеши паролей в HTML не передаются.",
+        "operationId": "get_admin_users",
+        "x-role": "ADMIN",
+        "x-go-route": "GET /admin/users",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+            "schema": {
+              "type": "string",
+              "description": "Поиск подстроки без учёта регистра. Принимается единственное значение, максимум 255 символов, без управляющих символов.",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Ключ сортировки из разрешённого списка.",
+            "schema": {
+              "type": "string",
+              "description": "Ключ сортировки из разрешённого списка.",
+              "enum": [
+                "id",
+                "name",
+                "email",
+                "role",
+                "created_at"
+              ],
+              "default": "id"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "description": "Направление сортировки.",
+            "schema": {
+              "type": "string",
+              "description": "Направление сортировки.",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+            "schema": {
+              "type": "integer",
+              "description": "Номер страницы. Значения <1 заменяются на 1; номер больше последнего уменьшается до последней страницы.",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+            "schema": {
+              "type": "integer",
+              "description": "Размер страницы: <1 заменяется на 20, >100 ограничивается 100.",
+              "default": 20
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "description": "Фильтр роли; пустое значение — все.",
+            "schema": {
+              "type": "string",
+              "description": "Фильтр роли; пустое значение — все.",
+              "enum": [
+                "",
+                "USER",
+                "ADMIN"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/admin/users/{id}/role": {
+      "post": {
+        "tags": [
+          "Пользователи"
+        ],
+        "summary": "Изменить роль другого пользователя",
+        "description": "Доступ: ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Свою роль менять нельзя (403); активная аренда целевого пользователя — 409. Фактическая смена роли отзывает все его сессии. Повтор той же роли не отзывает сессии.",
+        "operationId": "post_admin_users_id_role",
+        "x-role": "ADMIN",
+        "x-go-route": "POST /admin/users/{id}/role",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/admin/users",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Положительный идентификатор записи.",
+            "schema": {
+              "type": "integer",
+              "description": "Положительный идентификатор записи.",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile": {
+      "get": {
+        "tags": [
+          "Личный кабинет"
+        ],
+        "summary": "Личный кабинет",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. ",
+        "operationId": "get_profile",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /profile",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "updated",
+            "in": "query",
+            "required": false,
+            "description": "Значение 1 показывает сообщение об успешном сохранении.",
+            "schema": {
+              "type": "string",
+              "description": "Значение 1 показывает сообщение об успешном сохранении."
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Личный кабинет"
+        ],
+        "summary": "Изменить собственные ФИО и email",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. ID и роль не принимаются; actorID берётся из сессии. Дубликат email — 422.",
+        "operationId": "post_profile",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "POST /profile",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/profile?updated=1",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/password": {
+      "post": {
+        "tags": [
+          "Личный кабинет"
+        ],
+        "summary": "Сменить пароль и отозвать сессии",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. Изменение данных выполняется только POST-формой application/x-www-form-urlencoded, не JSON. Требуется единственный csrf_token и корректный Origin либо Referer того же origin. Максимум тела 64 KiB. Проверяет текущий пароль и подтверждение нового. Отзывает все сессии пользователя, очищает cookie и направляет на вход. Пароли в HTML не возвращаются.",
+        "operationId": "post_profile_password",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "POST /profile/password",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "303": {
+            "description": "Операция выполнена; браузер должен перейти GET по Location. Тело ответа не является JSON.",
+            "headers": {
+              "Location": {
+                "description": "/login",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordForm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "tags": [
+          "Статистика"
+        ],
+        "summary": "Статистика и диаграммы",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. HTML содержит счётчики, среднюю фактическую длительность, таблицу 12 месяцев UTC и популярность до 5 автомобилей. Локальный JavaScript строит SVG по таблицам. Финансовые показатели (расчётная выручка и средняя стоимость) выдаются только ADMIN. Платёжных операций нет.",
+        "operationId": "get_stats",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /stats",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/about": {
+      "get": {
+        "tags": [
+          "Об авторе"
+        ],
+        "summary": "Сведения об авторе",
+        "description": "Доступ: USER, ADMIN. Авторизация: cookie carsharing_session (HttpOnly, SameSite=Strict, срок 24 часа). GET без сессии перенаправляет на /login. GET не требует CSRF. HTML со сведениями об авторе, контактом, датами, темой и технологиями.",
+        "operationId": "get_about",
+        "x-role": "USER, ADMIN",
+        "x-go-route": "GET /about",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "HTML-страница.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "303": {
+            "description": "Гость перенаправляется на /login.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/login"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/static/app.css": {
+      "get": {
+        "tags": [
+          "Ресурсы"
+        ],
+        "summary": "Стили приложения",
+        "description": "Доступ: любой посетитель. GET не требует CSRF. ",
+        "operationId": "get_static_app.css",
+        "x-role": "PUBLIC",
+        "x-go-route": "GET /static/app.css",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "Встроенный локальный ресурс.",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/static/app.js": {
+      "get": {
+        "tags": [
+          "Ресурсы"
+        ],
+        "summary": "Интерактивность приложения",
+        "description": "Доступ: любой посетитель. GET не требует CSRF. ",
+        "operationId": "get_static_app.js",
+        "x-role": "PUBLIC",
+        "x-go-route": "GET /static/app.js",
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "200": {
+            "description": "Встроенный локальный ресурс.",
+            "content": {
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "carsharing_session",
+        "description": "Серверная сессия. Устанавливается обычной формой входа, срок 24 часа; в БД хранится SHA-256 основного токена, роль читается из БД. HttpOnly/SameSite=Strict. Для POST дополнительно нужен csrf_token формы."
+      },
+      "GuestCSRFCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "carsharing_guest_csrf",
+        "description": "Не аутентификация пользователя, а гостевой double-submit CSRF. Выдаётся GET /login или /register; POST повторяет значение в csrf_token. Cookie HttpOnly/SameSite=Strict, 30 минут."
+      }
+    },
+    "schemas": {
+      "LoginForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "email": {
+            "type": "string",
+            "description": "Email учётной записи, максимум 255 байт."
+          },
+          "password": {
+            "type": "string",
+            "description": "Текущий пароль, не пустой, максимум 72 байта.",
+            "format": "password",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "csrf_token",
+          "email",
+          "password"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "RegistrationForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "full_name": {
+            "type": "string",
+            "description": "ФИО, после TrimSpace от 2 до 150 символов.",
+            "minLength": 2,
+            "maxLength": 150
+          },
+          "email": {
+            "type": "string",
+            "description": "Email нормализуется в нижний регистр; максимум 255 байт.",
+            "format": "email",
+            "maxLength": 255
+          },
+          "password": {
+            "type": "string",
+            "description": "Не менее 8 символов Unicode, не более 72 байт UTF-8. Ограничение байтов проверяется сервером.",
+            "format": "password",
+            "minLength": 8,
+            "writeOnly": true
+          },
+          "password_confirmation": {
+            "type": "string",
+            "description": "Должно совпадать с password.",
+            "format": "password",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "csrf_token",
+          "full_name",
+          "email",
+          "password",
+          "password_confirmation"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "ProfileForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "full_name": {
+            "type": "string",
+            "description": "ФИО, после TrimSpace от 2 до 150 символов.",
+            "minLength": 2,
+            "maxLength": 150
+          },
+          "email": {
+            "type": "string",
+            "description": "Email нормализуется в нижний регистр; максимум 255 байт.",
+            "format": "email",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "csrf_token",
+          "full_name",
+          "email"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "PasswordForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "current_password": {
+            "type": "string",
+            "description": "Текущий пароль, максимум 72 байта.",
+            "format": "password",
+            "writeOnly": true
+          },
+          "new_password": {
+            "type": "string",
+            "description": "Не менее 8 символов Unicode, не более 72 байт UTF-8. Ограничение байтов проверяется сервером.",
+            "format": "password",
+            "minLength": 8,
+            "writeOnly": true
+          },
+          "new_password_confirmation": {
+            "type": "string",
+            "description": "Должно совпадать с new_password; новый пароль должен отличаться от текущего.",
+            "format": "password",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "csrf_token",
+          "current_password",
+          "new_password",
+          "new_password_confirmation"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "StartRentalForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "car_id": {
+            "type": "integer",
+            "description": "Положительный идентификатор записи.",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          }
+        },
+        "required": [
+          "csrf_token",
+          "car_id"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "CSRFForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "csrf_token"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "RoleForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "role": {
+            "type": "string",
+            "description": "Новая роль другого пользователя.",
+            "enum": [
+              "USER",
+              "ADMIN"
+            ]
+          }
+        },
+        "required": [
+          "csrf_token",
+          "role"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "CarForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "brand": {
+            "type": "string",
+            "description": "Марка, после TrimSpace 1–100 символов.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "model": {
+            "type": "string",
+            "description": "Модель, 1–100 символов.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "plate_number": {
+            "type": "string",
+            "description": "Госномер, 1–20 символов; нормализуется в верхний регистр; уникальный.",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "year": {
+            "type": "integer",
+            "description": "Год выпуска от 1900 до текущего года включительно.",
+            "minimum": 1900
+          },
+          "tariff_id": {
+            "type": "integer",
+            "description": "Положительный идентификатор записи.",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "zone_id": {
+            "type": "integer",
+            "description": "Положительный идентификатор записи.",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "status": {
+            "type": "string",
+            "description": "Ручной выбор только available или maintenance. rented назначается сервисом аренды.",
+            "enum": [
+              "available",
+              "maintenance"
+            ]
+          }
+        },
+        "required": [
+          "csrf_token",
+          "brand",
+          "model",
+          "plate_number",
+          "year",
+          "tariff_id",
+          "zone_id",
+          "status"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "TariffForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "description": "Уникальное имя тарифа, 1–100 символов.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "description": "Описание может быть пустым, максимум 500 символов.",
+            "maxLength": 500
+          },
+          "price_per_minute": {
+            "type": "string",
+            "description": "Рубли за минуту: неотрицательное десятичное значение с точкой или запятой и не более двух знаков после разделителя. Сервер переводит в целые копейки без float; переполнение int64 отклоняется. В форме тарифа значение должно быть >0 и <=10000 рублей.",
+            "pattern": "^[0-9]+([.,][0-9]{1,2})?$"
+          }
+        },
+        "required": [
+          "csrf_token",
+          "name",
+          "description",
+          "price_per_minute"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      },
+      "ZoneForm": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "description": "Единственное поле из скрытого csrf_token HTML-формы. Для гостя совпадает с guest-cookie, для вошедшего — с токеном серверной сессии.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "description": "Уникальное имя зоны, 1–100 символов.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "description": "Описание может быть пустым, максимум 500 символов.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "csrf_token",
+          "name",
+          "description"
+        ],
+        "description": "Каждое ожидаемое поле должно быть передано ровно один раз, даже если его допустимое значение — пустая строка. Неизвестные поля не предоставляют дополнительных прав."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Неверный Host (text/plain), синтаксис query/формы, повторные предметные поля или неверный ID формы (HTML либо text/plain).",
+        "content": {
+          "text/html": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "Нет действующей сессии: для POST ответ 401 text/plain.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Недостаточно прав (HTML либо text/plain) или не пройдены Origin/Referer/CSRF (text/plain).",
+        "content": {
+          "text/html": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Запись отсутствует, недоступна владельцу либо указан неверный ID пути. Обычно HTML; неизвестный путь — text/plain.",
+        "content": {
+          "text/html": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Конфликт состояния: активная/завершённая аренда, занятый автомобиль, связанные записи или дубликат.",
+        "content": {
+          "text/html": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "Размер тела превышает 64 KiB.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UnsupportedMedia": {
+        "description": "POST принимает только application/x-www-form-urlencoded.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Validation": {
+        "description": "Ошибки полей формы или предметных фильтров. Возвращается HTML с сообщениями валидации.",
+        "content": {
+          "text/html": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Internal": {
+        "description": "Безопасное сообщение внутренней ошибки, без SQL/секретов.",
+        "content": {
+          "text/html": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Лимит попыток с непосредственного IP: вход 10/мин, регистрация 5/мин.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "description": "Число секунд до повторной попытки (60).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    }
+  }
+}

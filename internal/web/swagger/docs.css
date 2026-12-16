@@ -1,0 +1,6 @@
+.docs-header { max-width: 1460px; margin: 0 auto; padding: 24px 20px 8px; font-family: system-ui, sans-serif; color: #172033; }
+.docs-header h1 { margin: 0 0 8px; }
+.docs-header nav { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.docs-header a { color: #214bc1; }
+.docs-note { padding: 16px; border-left: 4px solid #214bc1; background: #eef3ff; line-height: 1.6; }
+.swagger-ui .auth-wrapper, .swagger-ui .authorization__btn { display: none; }
